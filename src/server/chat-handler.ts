@@ -41,6 +41,7 @@ import { preparePluginProblemSubmission, requirePluginProblemTarget, type Proble
 import { providerKeyPresent } from "./keys.ts";
 import { CLAUDE_CODE_PROVIDER } from "../core/contracts/claude-code.ts";
 import { ANTIGRAVITY_PROVIDER } from "../core/contracts/antigravity.ts";
+import { CODEX_PROVIDER } from "../core/contracts/codex.ts";
 import { createAcpFrontendAgent } from "../agent/antigravity/acp-agent.ts";
 import {
 	extractionEnabled,
@@ -102,7 +103,7 @@ import type {CallUsage} from "../core/contracts.ts";
 /** Fresh check only at new background-run admission; never cancel a run
  * already in progress when the opt-in is switched off. */
 function connectionBackgroundAllowed(provider: string): boolean {
-	return subscriptionBackgroundAllowed(provider) && ((provider !== CLAUDE_CODE_PROVIDER && provider !== ANTIGRAVITY_PROVIDER) || providerKeyPresent(provider));
+	return subscriptionBackgroundAllowed(provider) && (![CLAUDE_CODE_PROVIDER, ANTIGRAVITY_PROVIDER, CODEX_PROVIDER].includes(provider) || providerKeyPresent(provider));
 }
 
 function settlementErrorText(error: unknown): string {
