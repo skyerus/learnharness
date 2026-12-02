@@ -72,7 +72,7 @@ export function isLearnHarnessPermissionRequest(params: Record<string, unknown>)
 	const name = typeof toolCall?.name === "string" ? toolCall.name : "";
 	const title = typeof toolCall?.title === "string" ? toolCall.title : "";
 	const prefix = `mcp_${ACP_MCP_SERVER_NAME}_`;
-	return name.startsWith(prefix) || title.includes(prefix);
+	return name ? name.startsWith(prefix) : title.startsWith(`Run ${prefix}`);
 }
 
 interface LiveAcpChatSession {

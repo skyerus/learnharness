@@ -29,7 +29,7 @@ export type AcpPromptResult = {
 
 type JsonRpcResponse = {
 	jsonrpc?: string;
-	id?: number;
+	id?: number | string;
 	result?: unknown;
 	error?: { code?: number; message?: string; data?: unknown };
 	method?: string;
@@ -161,15 +161,13 @@ export class AcpClient {
 		}
 
 		// Server-initiated permission request (scoped to LearnHarness MCP tools)
-		if (typeof msg.id === "number" && msg.method === "session/request_permission") {
+		if ((typeof msg.id === "number" || typeof msg.id === "string") && msg.method === "session/request_permission") {
 			const params = msg.params ?? {};
-			const allowed = this.allowPermission ? this.allowPermission(params) : true;
+			const allowed = this.allowPermission?.(params) ?? false;
 			const options = (params.options as Array<{ optionId?: string; kind?: string }> | undefined) ?? [];
 			let chosen: { optionId?: string } | undefined;
 			if (allowed) {
-				chosen = options.find((opt) => opt.kind === "allow_always")
-					?? options.find((opt) => opt.kind === "allow_once")
-					?? options[0];
+				chosen = options.find((opt) => opt.kind === "allow_once");
 			} else {
 				chosen = options.find((opt) => opt.kind === "reject_once")
 					?? options.find((opt) => opt.kind === "reject_always");

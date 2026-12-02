@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { createInterface } from "node:readline";
 import test from "node:test";
 
 import { isLearnHarnessPermissionRequest } from "../src/agent/antigravity/acp-agent.ts";
+import { AcpClient } from "../src/agent/antigravity/acp-client.ts";
 import { resolveAntigravityBinary } from "../src/agent/antigravity/binary.ts";
 import { inspectAntigravityInstallation } from "../src/agent/antigravity/installation.ts";
 import { ANTIGRAVITY_MODELS, toAcpModelId } from "../src/agent/antigravity/provider.ts";
@@ -71,4 +75,42 @@ test("isLearnHarnessPermissionRequest approves only mcp_learnharness_* tools", (
 	assert.equal(isLearnHarnessPermissionRequest({ toolCall: { title: "Run mcp_learnharness_probe" } }), true);
 	assert.equal(isLearnHarnessPermissionRequest({ toolCall: { name: "ls" } }), false);
 	assert.equal(isLearnHarnessPermissionRequest({ toolCall: { name: "run_command", title: "Run shell" } }), false);
+	assert.equal(isLearnHarnessPermissionRequest({ toolCall: { name: "run_command", title: "Run mcp_learnharness_probe" } }), false);
+});
+
+test("ACP answers string-ID permissions once for LearnHarness tools and rejects native actions", { timeout: 5000 }, async () => {
+	const requests = ["mcp_learnharness_probe", "run_command"].map((name) => ({
+		jsonrpc: "2.0",
+		id: name + "-permission",
+		method: "session/request_permission",
+		params: { toolCall: { name }, options: [
+			{ kind: "allow_always", optionId: "always" },
+			{ kind: "allow_once", optionId: "once" },
+			{ kind: "reject_once", optionId: "reject" },
+		] },
+	}));
+	const child = spawn(process.execPath, ["-e", `
+		const lines = require("node:readline").createInterface({ input: process.stdin });
+		lines.on("line", (line) => console.error(line));
+		for (const request of ${JSON.stringify(requests)}) console.log(JSON.stringify(request));
+	`], { stdio: ["pipe", "pipe", "pipe"] });
+	const responses = createInterface({ input: child.stderr });
+	const received: unknown[] = [];
+	const done = new Promise<void>((resolve) => responses.on("line", (line) => {
+		received.push(JSON.parse(line));
+		if (received.length === requests.length) resolve();
+	}));
+	const client = new AcpClient(child, isLearnHarnessPermissionRequest);
+	try {
+		await Promise.race([done, once(child, "error"), new Promise((_, reject) => {
+			setTimeout(() => reject(new Error("ACP permissions unanswered")), 3000).unref();
+		})]);
+		assert.deepEqual(received, requests.map((request, index) => ({
+			jsonrpc: "2.0", id: request.id,
+			result: { outcome: { outcome: "selected", optionId: index === 0 ? "once" : "reject" } },
+		})));
+	} finally {
+		client.close();
+		responses.close();
+	}
 });
