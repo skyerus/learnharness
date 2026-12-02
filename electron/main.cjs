@@ -537,8 +537,9 @@ function installUpdateNow() {
 }
 
 function setupAutoUpdater() {
-	if (!app.isPackaged) {
-		log("auto-update: dev build — updater disabled");
+	const feed = process.env.LH_UPDATE_FEED;
+	if (!app.isPackaged || (!feed && !fs.existsSync(path.join(process.resourcesPath, "app-update.yml")))) {
+		log("auto-update: no packaged update feed");
 		reportUpdateStatus("disabled");
 		return;
 	}
@@ -549,7 +550,6 @@ function setupAutoUpdater() {
 		reportUpdateStatus("disabled");
 		return;
 	}
-	const feed = process.env.LH_UPDATE_FEED;
 	if (feed) {
 		autoUpdater.setFeedURL({ provider: "generic", url: feed });
 		log(`auto-update: LH_UPDATE_FEED override → ${feed}`);

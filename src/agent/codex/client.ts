@@ -99,7 +99,10 @@ export class CodexClient {
 export async function connectCodex(profile: string, cwd: string, launch: SpawnCodex = spawn): Promise<CodexClient> {
 	const binary = getCodexBinary();
 	if (!binary) throw new Error("Codex CLI not found. Install @openai/codex, then check again.");
-	const client = new CodexClient(launch(binary, [...CODEX_ARGS], { cwd, env: codexEnv(profile), stdio: ["pipe", "pipe", "pipe"], windowsHide: true }));
+	const env = codexEnv(profile);
+	// A macOS desktop launch can find the Homebrew Codex wrapper before its Node runtime is on PATH.
+	env.PATH = [path.dirname(binary), env.PATH].filter(Boolean).join(path.delimiter);
+	const client = new CodexClient(launch(binary, [...CODEX_ARGS], { cwd, env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true }));
 	try {
 		await client.request("initialize", { clientInfo: { name: "learnharness", title: "LearnHarness", version: "0.5.0" }, capabilities: { experimentalApi: true } });
 		client.notify("initialized");
